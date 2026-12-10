@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.pyc
+data/
+release/
+*.pt
+*.mp4
+.pytest_cache/
+*.egg-info/
+runs/
+tools/make_video.py
