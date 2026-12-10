@@ -49,7 +49,7 @@ All scores are on data the models never trained on. The first two rows run the w
 
 ### One camera angle was not enough
 
-MM-Fit was filmed by one fixed camera. My first model scored 98% on its test set and then called almost everything "rest" on outside videos. The fix was to train on MM-Fit's 3D poses as well, seen by a virtual camera at a random angle. After that it recognised push-ups, curls, lunges, lateral raises and jumping jacks in stock footage it had never seen.
+MM-Fit was filmed by one fixed camera. My first model scored over 99% on the validation sessions, then labelled curls and squats as "rest" in outside videos. The fix was to train on MM-Fit's 3D poses as well, seen by a virtual camera at a random angle. After that it recognised push-ups, curls, lunges, lateral raises and jumping jacks in stock footage it had never seen.
 
 ## Known limits
 
