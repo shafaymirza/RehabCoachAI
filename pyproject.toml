@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "rehabcoach"
+version = "1.0.0"
+description = "Exercise coach for any camera: recognises the exercise, counts reps and checks form"
+authors = [{ name = "Shafay Mirza" }]
+license = { file = "LICENSE" }
+requires-python = ">=3.10"
+dependencies = ["ultralytics>=8.3", "opencv-python", "numpy", "scipy", "pandas", "torch"]
+
+[project.optional-dependencies]
+dev = ["pytest", "scikit-learn"]
+
+[project.scripts]
+rehabcoach = "rehabcoach.__main__:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+rehabcoach = ["squat_form.json"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
