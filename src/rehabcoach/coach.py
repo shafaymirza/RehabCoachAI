@@ -51,12 +51,14 @@ class OneEuro:
 class State:
     exercise: str = "rest"
     prob: float = 0.0
+    live: float = 0.0                                # how sure it is about this exercise right now
     reps: int = 0
     good: int = 0
     cue: str = ""
     cue_frame: int = -10**6
     last: RepReport = None
     signal: float = float("nan")
+    posture: str = ""                                # live squat posture fault, if any
     history: list = field(default_factory=list)      # (exercise, rep number, RepReport)
 
 
@@ -72,6 +74,7 @@ class Coach:
         self.filter, self.counter, self.t0 = OneEuro(fps), None, 0
         if exercise:
             self._switch(exercise, 1.0)
+            self.s.live = 1.0
 
     def _switch(self, name, prob):
         self.s.exercise, self.s.prob, self.s.reps, self.s.good, self.s.cue, self.s.last = name, prob, 0, 0, "", None
@@ -82,6 +85,10 @@ class Coach:
 
     def _count(self, j, k):
         a = joint_angles(k[None])
+        self.s.posture = ""
+        if self.s.exercise == "squats":
+            from .form import live_posture
+            self.s.posture = live_posture(k, a)
         self.s.signal = float(signal(self.s.exercise, a)[0])
         rep = self.counter.update(j, self.s.signal)
         if rep is None:
@@ -93,21 +100,39 @@ class Coach:
         self.s.last, self.s.cue, self.s.cue_frame = r, (r.cues or ["Good rep"])[0], j
         self.s.history.append((self.s.exercise, self.s.reps, r))
 
+    def _jumped(self, k):
+        """True when the whole body moved further in one frame than a person can."""
+        a, b = self.buf[-1][1][:, :2], k[:, :2]
+        ok = np.isfinite(a[:, 0]) & np.isfinite(b[:, 0])
+        if ok.sum() < 5:
+            return False
+        size = np.ptp(a[ok], axis=0).max()
+        return np.median(np.linalg.norm(a[ok] - b[ok], axis=1)) > 0.5 * size
+
     def update(self, k):
         """k: (17, 3) pixel skeleton or None when nobody is visible. Returns the current State."""
         self.i += 1
         k = np.full((17, 3), np.nan) if k is None else np.asarray(k, float).copy()
         k[~(k[:, 2] >= MIN_CONF)] = np.nan
+        if self.buf and self._jumped(k):                  # a cut in the video: forget the previous scene
+            self.buf.clear()
+            self.votes.clear()
+            self.filter = OneEuro(self.fps)
+            if not self.fixed:
+                self._switch("rest", 0.0)
+                self.s.live = 0.0
         k[:, :2] = self.filter(k[:, :2])
         k[:, 2] = np.isfinite(k[:, 0])
         self.buf.append((self.i, k))
         if not self.fixed and self.i % max(1, int(self.fps / 5)) == 0 and len(self.buf) >= WIN / FPS * self.fps:
             t = np.linspace(len(self.buf) - WIN / FPS * self.fps, len(self.buf) - 1, WIN).round().astype(int)
             p = self.rec([np.stack([self.buf[j][1] for j in t])])[0]
+            self.s.live = float(p[CLASSES.index(self.s.exercise)])
             self.votes.append((CLASSES[int(p.argmax())], float(p.max())))
             name, n = Counter(v[0] for v in self.votes if v[1] > 0.5).most_common(1)[0] if any(v[1] > 0.5 for v in self.votes) else ("rest", 0)
             if n >= 4 and name != self.s.exercise:
                 self._switch(name, float(p.max()))
+                self.s.live = float(p[CLASSES.index(name)])
                 return self.s
         if self.counter:
             self._count(self.i, k)

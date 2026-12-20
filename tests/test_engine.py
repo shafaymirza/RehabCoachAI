@@ -95,3 +95,10 @@ def test_squat_posture_ignores_direction_and_size():
     b[:, :2] *= 2
     assert np.allclose(posture(a[None]), posture(b[None]), atol=1e-6)
     assert SquatForm()(a)[0] in ("good", "bad back", "bad heel")
+
+
+def test_window_draws_any_shape():
+    from rehabcoach.coach import State
+    from rehabcoach.window import Window
+    for h, w in ((720, 1280), (1920, 1080), (480, 640)):
+        assert Window().render(np.zeros((h, w, 3), np.uint8), None, State(), 0, 25, 25).shape[1] == 1080
